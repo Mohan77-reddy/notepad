@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Local Media Notepad</title>
+    <style>
+        /* Define Theme Variables */
+        :root {
+            --bg-color: #f4f4f9;
+            --container-bg: #ffffff;
+            --text-main: #333333;
+            --border-color: #dddddd;
+            --btn-bg: #007bff;
+            --btn-hover: #0056b3;
+        }
+
+        [data-theme="dark"] {
+            --bg-color: #121212;
+            --container-bg: #1e1e1e;
+            --text-main: #e0e0e0;
+            --border-color: #444444;
+            --btn-bg: #3700b3;
+            --btn-hover: #4b00d1;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 20px;
+            transition: background 0.3s ease;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 800px;
+            background: var(--container-bg);
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+        }
+
+        h2 { color: var(--text-main); }
+
+        #editor {
+            width: 100%;
+            height: 300px;
+            padding: 10px;
+            margin-bottom: 15px;
+            border: 1px solid var(--border-color);
+            background: var(--container-bg);
+            color: inherit; /* Follows font settings */
+            border-radius: 4px;
+            resize: vertical;
+            box-sizing: border-box;
+            font-size: 16px;
+        }
+
+        .controls {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+        }
+
+        .toolbar {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+            padding: 12px;
+            background: var(--bg-color);
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            width: 100%;
+            box-sizing: border-box;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+
+        button, label {
+            padding: 10px 15px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            background-color: var(--btn-bg);
+            color: white;
+            font-weight: bold;
+        }
+
+        .theme-btn {
+            background-color: #6c757d;
+        }
+
+        select, input[type="color"] {
+            padding: 8px;
+            border-radius: 4px;
+            border: 1px solid var(--border-color);
+            background: var(--container-bg);
+            color: var(--text-main);
+        }
+
+        button:hover { background-color: var(--btn-hover); }
+
+        input[type="file"] { display: none; }
+
+        #media-container {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+            gap: 15px;
+            margin-top: 20px;
+        }
+
+        .media-item {
+            border: 1px solid var(--border-color);
+            padding: 5px;
+            border-radius: 5px;
+            position: relative;
+        }
+
+        .media-item img, .media-item video {
+            width: 100%;
+            border-radius: 3px;
+        }
+
+        .delete-btn {
+            background: rgba(255, 0, 0, 0.7) !important;
+            position: absolute;
+            top: 5px;
+            right: 5px;
+            padding: 2px 8px;
+            font-size: 12px;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div style="display: flex; justify-content: space-between; align-items: center;">
+        <h2>My Local Notes</h2>
+        <button class="theme-btn" onclick="toggleTheme()">🌓 Change Theme</button>
+    </div>
+
+    <!-- Font Toolbar -->
+    <div class="toolbar">
+        <select id="fontFamily" onchange="applyFontSettings()">
+            <option value="'Segoe UI', sans-serif">Sans Serif</option>
+            <option value="'Courier New', monospace">Monospace</option>
+            <option value="Georgia, serif">Serif</option>
+        </select>
+
+        <select id="fontSize" onchange="applyFontSettings()">
+            <option value="14px">Small</option>
+            <option value="16px" selected>Medium</option>
+            <option value="22px">Large</option>
+        </select>
+
+        <input type="color" id="fontColor" value="#333333" onchange="applyFontSettings()" title="Text Color">
+    </div>
+
+    <textarea id="editor" placeholder="Write your thoughts here..."></textarea>
+    
+    <div class="controls">
+        <button onclick="saveNote()">Save Note</button>
+        <label for="file-input">Import Media</label>
+        <input type="file" id="file-input" accept="image/*,video/*" onchange="handleFile(this)">
+    </div>
+
+    <div id="media-container"></div>
+</div>
+
+<script>
+    const editor = document.getElementById('editor');
+    const mediaContainer = document.getElementById('media-container');
+    const fontFamily = document.getElementById('fontFamily');
+    const fontSize = document.getElementById('fontSize');
+    const fontColor = document.getElementById('fontColor');
+
+    // 1. Load data on startup
+    window.onload = () => {
+        // Load Text & Media
+        const savedText = localStorage.getItem('noteText');
+        if (savedText) editor.value = savedText;
+
+        const savedMedia = JSON.parse(localStorage.getItem('noteMedia') || '[]');
+        savedMedia.forEach(renderMedia);
+
+        // Load Theme
+        const savedTheme = localStorage.getItem('appTheme');
+        if (savedTheme) document.body.setAttribute('data-theme', savedTheme);
+
+        // Load Font Settings
+        const savedStyles = JSON.parse(localStorage.getItem('noteStyles') || '{}');
+        if (savedStyles.family) fontFamily.value = savedStyles.family;
+        if (savedStyles.size) fontSize.value = savedStyles.size;
+        if (savedStyles.color) fontColor.value = savedStyles.color;
+        applyFontSettings();
+    };
+
+    // Theme Toggle Logic
+    function toggleTheme() {
+        const currentTheme = document.body.getAttribute('data-theme');
+        const newTheme = currentTheme === 'dark' ? 'light' : 'dark';
+        document.body.setAttribute('data-theme', newTheme);
+        localStorage.setItem('appTheme', newTheme);
+    }
+
+    // Font Customization Logic
+    function applyFontSettings() {
+        editor.style.fontFamily = fontFamily.value;
+        editor.style.fontSize = fontSize.value;
+        editor.style.color = fontColor.value;
+
+        const styles = { family: fontFamily.value, size: fontSize.value, color: fontColor.value };
+        localStorage.setItem('noteStyles', JSON.stringify(styles));
+    }
+
+    // Save Note
+    function saveNote() {
+        localStorage.setItem('noteText', editor.value);
+        alert('Saved successfully!');
+    }
+
+    // Handle File Uploads (No changes to your original logic)
+    function handleFile(input) {
+        const file = input.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = function(e) {
+            const mediaData = { id: Date.now(), type: file.type, src: e.target.result };
+            saveMediaToStorage(mediaData);
+            renderMedia(mediaData);
+        };
+        reader.readAsDataURL(file);
+    }
+
+    function saveMediaToStorage(mediaObj) {
+        const currentMedia = JSON.parse(localStorage.getItem('noteMedia') || '[]');
+        currentMedia.push(mediaObj);
+        try { localStorage.setItem('noteMedia', JSON.stringify(currentMedia)); } catch (e) {
+            alert("Storage full! Browsers limit local storage to ~5MB.");
+        }
+    }
+
+    function renderMedia(mediaObj) {
+        const div = document.createElement('div');
+        div.className = 'media-item';
+        div.dataset.id = mediaObj.id;
+        let element = mediaObj.type.startsWith('image/') ? document.createElement('img') : document.createElement('video');
+        if (mediaObj.type.startsWith('video/')) element.controls = true;
+        element.src = mediaObj.src;
+        const delBtn = document.createElement('button');
+        delBtn.innerText = 'X';
+        delBtn.className = 'delete-btn';
+        delBtn.onclick = () => deleteMedia(mediaObj.id);
+        div.appendChild(element);
+        div.appendChild(delBtn);
+        mediaContainer.appendChild(div);
+    }
+
+    function deleteMedia(id) {
+        let currentMedia = JSON.parse(localStorage.getItem('noteMedia') || '[]');
+        currentMedia = currentMedia.filter(m => m.id !== id);
+        localStorage.setItem('noteMedia', JSON.stringify(currentMedia));
+        document.querySelector(`[data-id="${id}"]`).remove();
+    }
+</script>
+
+</body>
+</html>
